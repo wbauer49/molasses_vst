@@ -39,6 +39,21 @@ MolassesVstAudioProcessor::createParameterLayout()
             }),
         1000.0f));
 
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        "inputWidth", "Input Width",
+        juce::NormalisableRange<float> (0.0f, 200.0f, 1.0f),
+        100.0f));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        "algorithmWidth", "Algorithm Width",
+        juce::NormalisableRange<float> (0.0f, 200.0f, 1.0f),
+        100.0f));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        "outputWidth", "Output Width",
+        juce::NormalisableRange<float> (0.0f, 200.0f, 1.0f),
+        100.0f));
+
     return { params.begin(), params.end() };
 }
 
@@ -63,6 +78,9 @@ MolassesVstAudioProcessor::MolassesVstAudioProcessor()
     sampleHoldProcessor.setThresholdParameter   (apvts.getRawParameterValue ("threshold"));
     sampleHoldProcessor.setMultiplierParameter  (apvts.getRawParameterValue ("multiplier"));
     sampleHoldProcessor.setResetSamplesParameter (apvts.getRawParameterValue ("resetSamples"));
+    sampleHoldProcessor.setInputWidthParameter (apvts.getRawParameterValue ("inputWidth"));
+    sampleHoldProcessor.setAlgorithmWidthParameter (apvts.getRawParameterValue ("algorithmWidth"));
+    sampleHoldProcessor.setOutputWidthParameter (apvts.getRawParameterValue ("outputWidth"));
 
     // Listen for parameter changes so we can reset storage when sliders update.
     apvts.addParameterListener ("threshold", this);
@@ -77,7 +95,7 @@ MolassesVstAudioProcessor::~MolassesVstAudioProcessor()
     apvts.removeParameterListener ("resetSamples", this);
 }
 
-const juce::String MolassesVstAudioProcessor::getName() const { return "molasses2"; }
+const juce::String MolassesVstAudioProcessor::getName() const { return "molasses3"; }
 
 bool MolassesVstAudioProcessor::acceptsMidi()  const
 {
@@ -193,15 +211,20 @@ SampleHoldProcessor::SampleHoldProcessor (int numChannels)
 
 void SampleHoldProcessor::processBlock (juce::AudioBuffer<float>& buffer)
 {
-    if (!thresholdParam || !multiplierParam || !resetSamplesParam)
+    if (!thresholdParam || !multiplierParam || !resetSamplesParam || !inputWidthParam ||
+        !algorithmWidthParam || !outputWidthParam
+    )
         return;
 
     const float threshold = thresholdParam->load();
     const int multiplier  = juce::jlimit (1, 16, int (std::round (multiplierParam->load())));
     const int resetSamples = std::max (1, int (std::round (resetSamplesParam->load())));
+    const float inputWidth = inputWidthParam->load();
+    const float algorithmWidth = algorithmWidthParam->load();
+    const float outputWidth = outputWidthParam->load();
+    const int smoothResetSamples = 0;
     const int numChannels = buffer.getNumChannels();
     const int numSamples  = buffer.getNumSamples();
-    const int smoothResetSamples = 0;
 
     // if (clearRequested.exchange(false))
     // {
@@ -210,11 +233,17 @@ void SampleHoldProcessor::processBlock (juce::AudioBuffer<float>& buffer)
     //     clearDisplayData();
     // }
 
+    applyStereoWidth(buffer, inputWidth);
+
     appendDisplayData(buffer);
 
     bool storageReset = false;
     for (int i = 0; i < numSamples; ++i)
     {
+        const float mid = (buffer.getSample(0, i) + buffer.getSample(1, i)) * 0.5f;
+        const float side = (buffer.getSample(0, i) - buffer.getSample(1, i)) * 0.5f * (algorithmWidth / 100.0f);
+        std::array<float, 2> widthAdjustedSamples = {mid + side, mid - side};
+
         for (int channel = 0; channel < numChannels; ++channel)
         {
             auto& storage = storage_vectors[channel];
@@ -225,7 +254,7 @@ void SampleHoldProcessor::processBlock (juce::AudioBuffer<float>& buffer)
                 
                 storage.push_back(sample);
             
-                if (sample > threshold)
+                if (widthAdjustedSamples[channel] > threshold)
                 {
                     for (int dup = 1; dup < multiplier; ++dup)
                     {
@@ -267,6 +296,8 @@ void SampleHoldProcessor::processBlock (juce::AudioBuffer<float>& buffer)
         }
     }
 
+    applyStereoWidth (buffer, algorithmWidth);
+
     if (storageReset)
     {
         clearDisplayData();
@@ -274,6 +305,25 @@ void SampleHoldProcessor::processBlock (juce::AudioBuffer<float>& buffer)
     else
     {
         appendProcessedDisplayData(buffer);
+    }
+
+    applyStereoWidth (buffer, outputWidth);
+}
+
+void SampleHoldProcessor::applyStereoWidth (juce::AudioBuffer<float>& buffer, float widthPercent)
+{
+    if (buffer.getNumChannels() < 2)
+        return;
+
+    auto* left = buffer.getWritePointer (0);
+    auto* right = buffer.getWritePointer (1);
+
+    for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
+    {
+        const float mid = (left[sample] + right[sample]) * 0.5f;
+        const float side = (left[sample] - right[sample]) * 0.5f * (widthPercent / 100.0f);
+        left[sample] = mid + side;
+        right[sample] = mid - side;
     }
 }
 

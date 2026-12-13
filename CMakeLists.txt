@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(molasses2 LANGUAGES CXX)
+project(molasses3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,8 +21,8 @@ file(TO_CMAKE_PATH "${VST3_SDK_PATH}" VST3_SDK_PATH)
 add_subdirectory("${JUCE_PATH}" JUCE)
 
 # Create plugin target
-juce_add_plugin(molasses2
-    PRODUCT_NAME "molasses2"
+juce_add_plugin(molasses3
+    PRODUCT_NAME "molasses3"
     VERSION "1.0.0"
     COMPANY_NAME "airsafari"
     IS_SYNTH FALSE
@@ -41,7 +41,7 @@ juce_add_plugin(molasses2
 )
 
 # Link JUCE modules
-target_link_libraries(molasses2
+target_link_libraries(molasses3
     PRIVATE
         juce::juce_audio_basics
         juce::juce_audio_devices
@@ -58,7 +58,7 @@ target_link_libraries(molasses2
 )
 
 # Source files
-target_sources(molasses2
+target_sources(molasses3
     PRIVATE
         Source/PluginProcessor.cpp
         Source/PluginProcessor.h
@@ -67,7 +67,7 @@ target_sources(molasses2
 )
 
 # Include directories
-target_include_directories(molasses2
+target_include_directories(molasses3
     PRIVATE
         Source
         JuceLibraryCode
@@ -75,7 +75,7 @@ target_include_directories(molasses2
 
 # Compiler options
 if(MSVC)
-    target_compile_options(molasses2 PRIVATE /fp:fast /W4)
+    target_compile_options(molasses3 PRIVATE /fp:fast /W4)
 else()
-    target_compile_options(molasses2 PRIVATE -ffast-math -Wall -Wextra)
+    target_compile_options(molasses3 PRIVATE -ffast-math -Wall -Wextra)
 endif()

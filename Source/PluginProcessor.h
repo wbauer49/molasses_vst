@@ -24,6 +24,9 @@ public:
     void setThresholdParameter   (std::atomic<float>* param) { thresholdParam   = param; }
     void setMultiplierParameter  (std::atomic<float>* param) { multiplierParam  = param; }
     void setResetSamplesParameter(std::atomic<float>* param) { resetSamplesParam = param; }
+    void setInputWidthParameter     (std::atomic<float>* param) { inputWidthParam = param; }
+    void setAlgorithmWidthParameter (std::atomic<float>* param) { algorithmWidthParam = param; }
+    void setOutputWidthParameter    (std::atomic<float>* param) { outputWidthParam = param; }
 
     void processBlock (juce::AudioBuffer<float>& buffer);
     void requestClearStorage() noexcept { clearRequested.store(true); }
@@ -106,6 +109,9 @@ private:
     std::atomic<float>* thresholdParam    = nullptr;
     std::atomic<float>* multiplierParam   = nullptr;
     std::atomic<float>* resetSamplesParam = nullptr;
+    std::atomic<float>* inputWidthParam = nullptr;
+    std::atomic<float>* algorithmWidthParam = nullptr;
+    std::atomic<float>* outputWidthParam = nullptr;
 
     std::vector<std::vector<float>> storage_vectors;
     int samplesRemaining = 0;
@@ -115,6 +121,8 @@ private:
     std::vector<float> displaySamples;
     std::vector<float> displayProcessedSamples;
     std::atomic<bool> displayDirty { false };
+
+    static void applyStereoWidth (juce::AudioBuffer<float>& buffer, float widthPercent);
 };
 
 /**

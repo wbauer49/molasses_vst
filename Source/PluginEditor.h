@@ -19,9 +19,13 @@ public:
     juce::Label  valueLabel;
     juce::Label  label;
 
-    explicit LabelledSlider (const juce::String& labelText)
+    explicit LabelledSlider (const juce::String& labelText,
+                             bool horizontal = false,
+                             bool showPercentage = false)
+        : horizontalSlider (horizontal), percentageValue (showPercentage)
     {
-        slider.setSliderStyle (juce::Slider::LinearVertical);
+        slider.setSliderStyle (horizontalSlider ? juce::Slider::LinearHorizontal
+                                               : juce::Slider::LinearVertical);
         slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         slider.setColour (juce::Slider::backgroundColourId, juce::Colours::black);
         slider.setColour (juce::Slider::trackColourId, juce::Colours::white);
@@ -44,6 +48,14 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
+        if (horizontalSlider)
+        {
+            label.setBounds (area.removeFromTop (22));
+            valueLabel.setBounds (area.removeFromBottom (22));
+            slider.setBounds (area.reduced (4, 0));
+            return;
+        }
+
         auto textArea = area.removeFromBottom (44);
         valueLabel.setBounds (textArea.removeFromTop (22));
         label.setBounds (textArea);
@@ -55,10 +67,14 @@ private:
     {
         const double value = slider.getValue();
         if (slider.getInterval() >= 1.0)
-            valueLabel.setText (juce::String (int (std::round (value))), juce::dontSendNotification);
+            valueLabel.setText (juce::String (int (std::round (value)))
+                                + (percentageValue ? "%" : ""), juce::dontSendNotification);
         else
             valueLabel.setText (juce::String (value, 2), juce::dontSendNotification);
     }
+
+    const bool horizontalSlider;
+    const bool percentageValue;
 };
 
 class SampleWaveformDisplay : public juce::Component,
@@ -192,6 +208,9 @@ private:
     LabelledSlider thresholdSlider    { "Threshold" };
     LabelledSlider multiplierSlider   { "Multiplier" };
     LabelledSlider resetSamplesSlider { "Reset Samples" };
+    LabelledSlider inputWidthSlider     { "Input Width", true, true };
+    LabelledSlider algorithmWidthSlider { "Algorithm Width", true, true };
+    LabelledSlider outputWidthSlider    { "Output Width", true, true };
 
     SampleWaveformDisplay sampleGraph {
         [this] { return audioProcessor.getLatestSampleDisplay(); },
@@ -207,6 +226,9 @@ private:
     std::unique_ptr<SliderAttachment> thresholdAttachment;
     std::unique_ptr<SliderAttachment> multiplierAttachment;
     std::unique_ptr<SliderAttachment> resetSamplesAttachment;
+    std::unique_ptr<SliderAttachment> inputWidthAttachment;
+    std::unique_ptr<SliderAttachment> algorithmWidthAttachment;
+    std::unique_ptr<SliderAttachment> outputWidthAttachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MolassesVstAudioProcessorEditor)
 };
